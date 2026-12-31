@@ -13,6 +13,7 @@ const ExicutionInventory = () => {
 
   const [open, setOpen] = useState(false);
   const [bubulAnim, setBubulAnim] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const [dilogData, setDilogData] = useState({
     day: 0,
@@ -71,16 +72,31 @@ const ExicutionInventory = () => {
     e.preventDefault();
 
     // Calculate all values
-    const estimated = Number(formData.estimCustomer);
+    const estimated = Math.floor(Number(formData.estimCustomer));
+    // With 0 (the box resets to 0 after each day) or a blank/negative entry the
+    // loop below could never pick a number, and the whole page froze.
+    if (!Number.isFinite(estimated) || estimated <= 0) {
+      setFormError("Enter how many customers you expect today (more than 0).");
+      return;
+    }
+    setFormError("");
     const min = Math.floor(estimated * 0.7);
     const max = Math.ceil(estimated * 1.3);
     let actualCustomer = estimated;
 
-    while (
+    // Pick a number at least 10% away from the estimate. Bounded, so it can
+    // never spin forever; max is always outside the 10% band for estimates >= 1.
+    for (
+      let tries = 0;
+      tries < 50 &&
       actualCustomer >= estimated * 0.9 &&
-      actualCustomer <= estimated * 1.1
+      actualCustomer <= estimated * 1.1;
+      tries++
     ) {
       actualCustomer = Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+    if (actualCustomer >= estimated * 0.9 && actualCustomer <= estimated * 1.1) {
+      actualCustomer = max;
     }
 
     const totalInventory = formData.currenInven + Number(formData.estimInven);
@@ -184,12 +200,13 @@ const ExicutionInventory = () => {
                 <input
                   min={0}
                   value={formData.estimCustomer}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setFormError("");
                     setFormData((prev) => ({
                       ...prev,
                       estimCustomer: e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   type="text"
                   id="estimatedCostomeer"
                   className="text-black text-md border-b-2 border-black w-[60px] px-2"
@@ -251,6 +268,12 @@ const ExicutionInventory = () => {
                   className="text-black text-md border-b-2 border-black w-[60px] px-2"
                 />
               </div>
+
+              {formError && (
+                <p role="alert" className="text-sm text-red-700 w-full text-left">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex items-center gap-2 justify-center w-full">
                 <button
